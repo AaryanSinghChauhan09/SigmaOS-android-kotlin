@@ -1,9 +1,182 @@
-//! SigmaOS-android-kotlin — thin CLI entry point.
+//! sigmaos-android-kotlin — CLI over the AndroidKotlin entity store.
 //!
-//! The component library lives in `src/lib.rs`; this binary is a minimal
-//! entry that reports the component is present. Real behaviour is in the
-//! library crate and exercised by its unit/integration tests.
+//! Commands per entity (class (Class), function (Function)):
+//!   <entity> add <id> [field ...] | list | get <id> | count
+//!   stats
+//!
+//! Store: `--store PATH`, `$SIGMAOS_ANDROID_KOTLIN_STORE`, else
+//! `$XDG_STATE_HOME/sigmaos/android-kotlin.db`.
 
-fn main() {
-    println!("SigmaOS-android-kotlin: ok");
+use android_kotlin::{AndroidKotlin, Class, Function};
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+fn fail(msg: impl std::fmt::Display) -> ExitCode {
+    eprintln!("sigmaos-android-kotlin: {msg}");
+    ExitCode::FAILURE
+}
+
+fn usage() -> ! {
+    eprintln!(
+        "usage: sigmaos-android-kotlin [--store PATH] <command>\n\
+         \n\
+         commands:\n         \x20 class add <id> [fields...] | list | get <id> | count\n\
+         \x20 function add <id> [fields...] | list | get <id> | count\n\
+\
+         \x20 stats"
+    );
+    std::process::exit(2);
+}
+
+fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
+    let mut path = std::env::var("SIGMAOS_ANDROID_KOTLIN_STORE")
+        .map(PathBuf::from)
+        .ok()
+        .or_else(|| {
+            std::env::var("XDG_STATE_HOME")
+                .ok()
+                .map(|d| PathBuf::from(d).join("sigmaos/android-kotlin.db"))
+        })
+        .or_else(|| {
+            std::env::var("HOME")
+                .ok()
+                .map(|h| PathBuf::from(h).join(".local/state/sigmaos/android-kotlin.db"))
+        })
+        .unwrap_or_else(|| PathBuf::from("android-kotlin.db"));
+    let mut rest = Vec::new();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if a == "--store" {
+            match it.next() {
+                Some(p) => path = PathBuf::from(p),
+                None => return Err(fail("--store requires a path")),
+            }
+        } else {
+            rest.push(a.clone());
+        }
+    }
+    Ok((path, rest))
+}
+
+fn arg_at(args: &[String], i: usize) -> &str {
+    args.get(i).map(String::as_str).unwrap_or("")
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        usage();
+    }
+    let (path, rest) = match store_path(&args) {
+        Ok(v) => v,
+        Err(code) => return code,
+    };
+    let mut mgr = match AndroidKotlin::load_from(&path) {
+        Ok(m) => m,
+        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
+    };
+    let (cmd, rest) = match rest.split_first() {
+        Some((c, sub)) => (c.as_str(), sub),
+        None => usage(),
+    };
+
+    let mut dirty = false;
+    match cmd {
+        "class" => match rest.first().map(String::as_str) {
+            Some("add") => {
+                if rest.len() < 2 {
+                    usage();
+                }
+                if let Err(err) = mgr.add_class(Class {
+                    id: arg_at(rest, 1).to_string(),
+                    name: arg_at(rest, 2).to_string(),
+                    package: arg_at(rest, 3).to_string(),
+                }) {
+                    return fail(err);
+                }
+                dirty = true;
+            }
+            Some("list") => {
+                for item in mgr.class_items() {
+                    println!(
+                        "{}",
+                        [item.id.as_str(), item.name.as_str(), item.package.as_str()].join("\t")
+                    );
+                }
+            }
+            Some("get") => {
+                let id = match rest.get(1) {
+                    Some(i) => i,
+                    None => usage(),
+                };
+                match mgr.get_class(id) {
+                    Some(item) => println!(
+                        "{}",
+                        [item.id.as_str(), item.name.as_str(), item.package.as_str()].join("\t")
+                    ),
+                    None => return fail(format!("no class {id:?}")),
+                }
+            }
+            Some("count") => println!("{}", mgr.class_items().count()),
+            _ => usage(),
+        },
+        "function" => match rest.first().map(String::as_str) {
+            Some("add") => {
+                if rest.len() < 2 {
+                    usage();
+                }
+                mgr.add_function(Function {
+                    id: arg_at(rest, 1).to_string(),
+                    class_id: arg_at(rest, 2).to_string(),
+                    signature: arg_at(rest, 3).to_string(),
+                });
+                dirty = true;
+            }
+            Some("list") => {
+                for item in mgr.function_items() {
+                    println!(
+                        "{}",
+                        [
+                            item.id.as_str(),
+                            item.class_id.as_str(),
+                            item.signature.as_str()
+                        ]
+                        .join("\t")
+                    );
+                }
+            }
+            Some("get") => {
+                let id = match rest.get(1) {
+                    Some(i) => i,
+                    None => usage(),
+                };
+                match mgr.get_function(id) {
+                    Some(item) => println!(
+                        "{}",
+                        [
+                            item.id.as_str(),
+                            item.class_id.as_str(),
+                            item.signature.as_str()
+                        ]
+                        .join("\t")
+                    ),
+                    None => return fail(format!("no function {id:?}")),
+                }
+            }
+            Some("count") => println!("{}", mgr.function_items().count()),
+            _ => usage(),
+        },
+        "stats" => {
+            println!("class: {}", mgr.class_items().count());
+            println!("function: {}", mgr.function_items().count());
+        }
+        _ => usage(),
+    }
+
+    if dirty {
+        if let Err(e) = mgr.save_to(&path) {
+            return fail(format!("cannot save {}: {e}", path.display()));
+        }
+    }
+    ExitCode::SUCCESS
 }

@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! sigmaos-android-kotlin — CLI over the AndroidKotlin entity store.
 //!
 //! Commands per entity (class (Class), function (Function)):

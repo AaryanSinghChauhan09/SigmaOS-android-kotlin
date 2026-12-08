@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-android-kotlin: Android Kotlin model.
 //!
 //! Real implementation: classes, functions, validation.

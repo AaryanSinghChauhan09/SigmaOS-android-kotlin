@@ -1,6 +1,6 @@
 ---
 name: sigmaos-android-kotlin-maintenance
-description: Maintain SigmaOS-android-kotlin (system): Android Kotlin model.
+description: "Maintain SigmaOS-android-kotlin (system): Android Kotlin model."
 ---
 
 # SigmaOS-android-kotlin Maintenance & Parity Skill

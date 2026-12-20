@@ -1,6 +1,6 @@
 # SigmaOS-android-kotlin
 
-GitHub description is a placeholder; component scope remains unclassified.
+Android Kotlin model.
 
 - **Category:** Languages
 - **Engine:** language_runtime

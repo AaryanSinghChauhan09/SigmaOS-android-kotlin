@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** GitHub description is a placeholder; component scope remains unclassified.
+- **Description:** Android Kotlin model.
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-android-kotlin` · Version `0.1.0` · Kind `language_runtime` · Category `Languages`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

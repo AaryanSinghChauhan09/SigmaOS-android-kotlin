@@ -7,7 +7,7 @@ description = "Android Kotlin model."
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-android-kotlin"]
 depends_on = []
 
 [maturity]

@@ -4,7 +4,7 @@ Android Kotlin model
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-android-kotlin`
 - **Maturity:** Implemented
 - **Language:** rust
 
